@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPlainObject, merge } from '../merge.ts';
+import { isPlainObject, merge } from '../src/merge.js'
 
 
 test('merges nested objects', () => {
@@ -22,7 +22,7 @@ test('null deletes a key, undefined is ignored', () => {
 });
 
 test('does not keep references into the source', () => {
-  const t: Record<string, unknown> = {};
+  const t = {};
   const source = { page: { path: '/a' }, tags: ['x'] };
   merge(t, source);
   source.page.path = '/changed';
@@ -30,14 +30,23 @@ test('does not keep references into the source', () => {
   assert.deepEqual(t, { page: { path: '/a' }, tags: ['x'] });
 });
 
+test('ignores Symbols or Functions', () => {
+  const t = {};
+  const s = {
+    fn : () => 'hello',
+    sim: Symbol('foo'),
+  }
+  merge(t, s);
+  assert.deepEqual(t, {});
+})
 test('ignores keys that can corrupt other objects', () => {
   const t = {};
   merge(t, JSON.parse('{"__proto__":{"bad":1},"constructor":{"x":1},"prototype":2}'));
-  assert.equal(({} as any).bad, undefined);
+  assert.equal({}.bad, undefined);
   assert.deepEqual(Object.keys(t), []);
 });
 
 test('knows what a plain object is', () => {
   assert.equal(isPlainObject({}), true);
-  for (const v of [null, [], 'a', 1, () => {}, new Date()]) assert.equal(isPlainObject(v), false);
+  for (const v of [null, [], 'a', 1, () => { }, new Date()]) assert.equal(isPlainObject(v), false);
 });

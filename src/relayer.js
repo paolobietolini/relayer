@@ -1,8 +1,6 @@
-import { relative } from "node:path";
 import { merge } from "./merge.js";
 import { getPath } from './utils.js';
 import { createItem } from './item.js'
-import { it } from "node:test";
 
 const NOT_STORED = new Set(['fn']);
 

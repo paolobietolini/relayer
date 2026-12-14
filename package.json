@@ -1,0 +1,15 @@
+{
+  "private": "true",
+  "name": "relayer",
+  "version": "1.0.0",
+  "description": "",
+  "author": "Paolo Bietolini",
+  "type": "module",
+  "main": "track.ts",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}

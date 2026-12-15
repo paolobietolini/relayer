@@ -1,11 +1,11 @@
 {
-  "private": "true",
+  "private": true,
   "name": "relayer",
   "version": "1.0.0",
   "description": "",
   "author": "Paolo Bietolini",
   "type": "module",
-  "main": "track.ts",
+  "main": "src/index.js",
   "scripts": {
     "test": "node --test"
   },

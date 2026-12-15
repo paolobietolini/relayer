@@ -10,7 +10,6 @@ export function merge(target, source, path = new WeakSet()) {
   if (path.has(source)) return;
   path.add(source);
   for (const [k, v] of Object.entries(source)) {
-   if (k === 'event' || k === 'eventInfo') continue;
     if (BLOCKED_KEYS.has(k)) continue;
     if (SKIPPED_TYPES.has(typeof v)) continue;
     if (v === null) { delete target[k]; continue; }
@@ -18,7 +17,13 @@ export function merge(target, source, path = new WeakSet()) {
       if (!Object.hasOwn(target, k) || !isPlainObject(target[k]))
         target[k] = {}
       merge(target[k], v, path);
-    } else { target[k] = structuredClone(v); }
+    } else {
+      try {
+        target[k] = structuredClone(v);
+      } catch {
+        console.warn(`[relayer] non-clonable value in "${k}", ignored`);
+      }
+    }
   }
   path.delete(source);
 }

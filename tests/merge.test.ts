@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPlainObject, merge } from '../src/merge.js'
+import { isPlainObject, merge } from '../src/merge.ts'
 
 describe('merge', () => {
   test('merges nested objects', () => {
@@ -42,7 +42,7 @@ describe('merge', () => {
   test('ignores keys that can corrupt other objects', () => {
     const t = {};
     merge(t, JSON.parse('{"__proto__":{"bad":1},"constructor":{"x":1},"prototype":2}'));
-    assert.equal({}.bad, undefined);
+    assert.equal(({} as Record<string, unknown>).bad, undefined);
     assert.deepEqual(Object.keys(t), []);
   });
 

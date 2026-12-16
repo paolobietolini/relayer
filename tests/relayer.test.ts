@@ -1,11 +1,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { RelayerManager } from '../src/relayer.js';
+import { RelayerManager, createRelayer } from '../src/relayer.ts';
+import type { QueueItem } from '../src/types.ts';
 
 function setup() {
-  const relayer = [];
-  new RelayerManager({ relayer });
-  return relayer;
+  return createRelayer();
 }
 
 describe('push(fn)', () => {
@@ -32,13 +31,13 @@ describe('push(fn)', () => {
   });
 
   test('functions queued before initialization run in order and are removed', () => {
-    const relayer = [];
-    const seen = [];
-    relayer.push({ page: { pageName: 'home' } });
-    relayer.push((dl) => { seen.push(dl.getState('page.pageName')); });
-    relayer.push({ page: { pageName: 'cart' } });
+    const queue: QueueItem[] = [];
+    const seen: unknown[] = [];
+    queue.push({ page: { pageName: 'home' } });
+    queue.push((dl) => { seen.push(dl.getState('page.pageName')); });
+    queue.push({ page: { pageName: 'cart' } });
 
-    new RelayerManager({ relayer });
+    const relayer = createRelayer(queue);
 
     assert.deepEqual(seen, ['home']);
     assert.equal(relayer.length, 2);
@@ -149,7 +148,7 @@ describe('state semantics', () => {
   test('mutating the result of getState does not change the state', () => {
     const relayer = setup();
     relayer.push({ page: { pageName: 'home' } });
-    relayer.getState().page.pageName = 'cart';
+    (relayer.getState() as { page: { pageName: string } }).page.pageName = 'cart';
     assert.equal(relayer.getState('page.pageName'), 'home');
   });
 
@@ -158,13 +157,13 @@ describe('state semantics', () => {
     relayer.push(JSON.parse(
       '{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"page":{"pageName":"home"}}'
     ));
-    assert.equal(Object.prototype.polluted, undefined);
+    assert.equal((Object.prototype as Record<string, unknown>).polluted, undefined);
     assert.deepEqual(relayer.getState(), { page: { pageName: 'home' } });
   });
 
   test('circular references do not loop', () => {
     const relayer = setup();
-    const page = { pageName: 'home' };
+    const page: Record<string, unknown> = { pageName: 'home' };
     page.self = page;
     relayer.push({ page });
     assert.equal(relayer.getState('page.pageName'), 'home');
@@ -175,9 +174,9 @@ describe('push never throws', () => {
   test('invalid items are skipped with a warning and the rest is processed', (t) => {
     const warn = t.mock.method(console, 'warn', () => {});
     const relayer = setup();
-    let length;
+    let length: number | undefined;
     assert.doesNotThrow(() => {
-      length = relayer.push({ a: 1 }, 42, 'x', null, { b: 2 });
+      length = relayer.push({ a: 1 }, 42 as never, 'x' as never, null as never, { b: 2 });
     });
     assert.equal(warn.mock.callCount(), 3);
     assert.deepEqual(relayer.getState(), { a: 1, b: 2 });
@@ -186,10 +185,20 @@ describe('push never throws', () => {
   });
 });
 
+describe('event names', () => {
+  test('a non-string event name is skipped with a warning', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const relayer = setup();
+    relayer.push({ event: 42, a: 1 }, { b: 2 });
+    assert.equal(warn.mock.callCount(), 1);
+    assert.deepEqual(relayer.getState(), { b: 2 });
+  });
+});
+
 describe('push inside a handler', () => {
   test('the new item waits until the current one is finished', () => {
     const relayer = setup();
-    const order = [];
+    const order: string[] = [];
     relayer.on('a', () => { order.push('a-start'); relayer.push({ event: 'b' }); order.push('a-end'); });
     relayer.on('b', () => order.push('b'));
     relayer.push({ event: 'a' });
@@ -216,20 +225,42 @@ describe('starting twice', () => {
   });
 });
 
+describe('starting twice from separate copies', () => {
+  test('a second copy of the library does not wrap push again', () => {
+    const relayer = setup();
+    // Simulates another bundle: its own module state, same global symbol.
+    assert.equal(Object.hasOwn(relayer, Symbol.for('relayer.started')), true);
+    const push = relayer.push;
+    new RelayerManager({ relayer });
+    assert.equal(relayer.push, push);
+    let n = 0;
+    relayer.on('a', () => n++);
+    relayer.push({ event: 'a' });
+    assert.equal(n, 1);
+  });
+
+  test('the marker is not enumerable', () => {
+    const relayer = setup();
+    const marker = Object.getOwnPropertyDescriptor(relayer, Symbol.for('relayer.started'));
+    assert.equal(marker?.enumerable, false);
+    assert.equal(marker?.writable, false);
+  });
+});
+
 describe('history copies', () => {
   test('changing an event after push does not change what late listeners get', () => {
     const relayer = setup();
     const e = { event: 'a', v: { n: 1 } };
     relayer.push(e);
     e.v.n = 99;
-    const got = [];
-    relayer.on('a', (d) => got.push(d.v.n));
+    const got: unknown[] = [];
+    relayer.on('a', (d) => got.push((d.v as { n: number }).n));
     assert.deepEqual(got, [1]);
   });
 
   test('an event holding a function still notifies, without the function', () => {
     const relayer = setup();
-    const got = [];
+    const got: unknown[] = [];
     relayer.on('a', (d) => got.push(d));
     relayer.push({ event: 'a', v: 1, cb() {} });
     assert.deepEqual(got, [{ event: 'a', v: 1 }]);

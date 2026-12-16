@@ -1,13 +1,15 @@
-export class RelayerListener {
-  #listeners = new Map();
-  #history = [];
-  #queue;
+import type { Handler, Item, ListenerOptions, Relayer } from './types.ts';
 
-  constructor(queue) {
+export class RelayerListener {
+  #listeners = new Map<string, Set<Handler>>();
+  #history: { name: string; data: Item }[] = [];
+  #queue: Relayer;
+
+  constructor(queue: Relayer) {
     this.#queue = queue;
   }
 
-  addEventListener(name, callback, { scope = 'all' } = {}) {
+  addEventListener(name: string, callback: Handler, { scope = 'all' }: ListenerOptions = {}): () => void {
     if (typeof callback !== 'function')
       throw new TypeError('[relayer listener] callback parameter should be a function');
     if (scope !== 'future') {
@@ -15,24 +17,25 @@ export class RelayerListener {
         if (name === '*' || ev.name === name) this.#notify(callback, ev.data);
     }
     if (scope !== 'past') {
-      if (!this.#listeners.get(name)) this.#listeners.set(name, new Set());
-      this.#listeners.get(name).add(callback);
+      let set = this.#listeners.get(name);
+      if (!set) this.#listeners.set(name, set = new Set());
+      set.add(callback);
     }
     return () => this.removeEventListener(name, callback);
   }
 
-  removeEventListener(name, callback) {
+  removeEventListener(name: string, callback: Handler): void {
     const set = this.#listeners.get(name);
     if (!set) return;
     set.delete(callback);
     if (!set.size) this.#listeners.delete(name);
   }
 
-  record(name, data) {
+  record(name: string, data: Item): void {
     this.#history.push({ name, data });
   }
 
-  emit(name, data) {
+  emit(name: string, data: Item): void {
     const fns = [
       ...(this.#listeners.get(name) ?? []),
       ...(this.#listeners.get('*') ?? []),
@@ -40,10 +43,12 @@ export class RelayerListener {
     for (const fn of fns)
       this.#notify(fn, data);
   }
-  #notify(fn, data) {
+
+  #notify(fn: Handler, data: Item): void {
     this.safeCall(() => fn.call(this.#queue, structuredClone(data)));
   }
-  safeCall(run) {
+
+  safeCall(run: () => void): void {
     try {
       run();
     } catch (err) {

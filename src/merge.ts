@@ -1,11 +1,13 @@
-export function isPlainObject(obj) {
+export type PlainObject = Record<string, unknown>;
+
+export function isPlainObject(obj: unknown): obj is PlainObject {
   return obj !== null &&
     typeof obj === 'object' &&
     Object.getPrototypeOf(obj) === Object.prototype;
 }
 const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const SKIPPED_TYPES = new Set(['function', 'undefined', 'symbol']);
-export function merge(target, source, path = new WeakSet()) {
+export function merge(target: unknown, source: unknown, path = new WeakSet<object>()): void {
   if (!isPlainObject(target) || !isPlainObject(source)) return;
   if (path.has(source)) return;
   path.add(source);

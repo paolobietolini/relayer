@@ -1,18 +1,17 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { RelayerListener } from '../src/listener.js';
-import { RelayerManager } from '../src/relayer.js';
+import { RelayerListener } from '../src/listener.ts';
+import { RelayerManager, createRelayer } from '../src/relayer.ts';
+import type { QueueItem } from '../src/types.ts';
 
 function setup() {
-  const relayer = [];
-  new RelayerManager({ relayer });
-  return relayer;
+  return createRelayer();
 }
 
 describe('on() with future events', () => {
   test('calls the callback when a matching event is pushed', () => {
     const relayer = setup();
-    const got = [];
+    const got: unknown[] = [];
     relayer.on('cta_click', (d) => got.push(d));
     relayer.push({ event: 'cta_click', eventInfo: { id: 'hero' } });
     assert.equal(got.length, 1);
@@ -54,7 +53,7 @@ describe('on() with future events', () => {
 
   test('callback receives a copy, not the stored data', () => {
     const relayer = setup();
-    relayer.on('a', (d) => { d.x.y = 'changed'; });
+    relayer.on('a', (d) => { (d.x as { y: string }).y = 'changed'; });
     relayer.push({ event: 'a', x: { y: 'orig' } });
     relayer.push({ event: 'a', x: { y: 'orig' } });
     assert.equal(relayer.getState('x.y'), 'orig');
@@ -65,7 +64,7 @@ describe('on() with history', () => {
   test('replays past events by default', () => {
     const relayer = setup();
     relayer.push({ event: 'a', v: 1 });
-    const got = [];
+    const got: unknown[] = [];
     relayer.on('a', (d) => got.push(d));
     assert.deepEqual(got, [{ event: 'a', v: 1 }]);
   });
@@ -90,37 +89,37 @@ describe('on() with history', () => {
   });
 
   test('events queued before initialization are replayed to late listeners', () => {
-    const relayer = [{ event: 'a', v: 1 }];
-    new RelayerManager({ relayer });
-    const got = [];
+    const queue: QueueItem[] = [{ event: 'a', v: 1 }];
+    const relayer = createRelayer(queue);
+    const got: unknown[] = [];
     relayer.on('a', (d) => got.push(d));
     assert.deepEqual(got, [{ event: 'a', v: 1 }]);
   });
 
   test('a listener registered by a queued function receives later queued events', () => {
-    const got = [];
-    const relayer = [
+    const got: unknown[] = [];
+    const queue: QueueItem[] = [
       (dl) => dl.on('a', (d) => got.push(d)),
       { event: 'a', v: 1 },
     ];
-    new RelayerManager({ relayer });
+    const relayer = createRelayer(queue);
     assert.deepEqual(got, [{ event: 'a', v: 1 }]);
   });
 });
 
 describe('pending events', () => {
   test('several pending events are replayed in push order', () => {
-    const relayer = [{ event: 'a', v: 1 }, { event: 'a', v: 2 }, { event: 'a', v: 3 }];
-    new RelayerManager({ relayer });
-    const got = [];
+    const queue: QueueItem[] = [{ event: 'a', v: 1 }, { event: 'a', v: 2 }, { event: 'a', v: 3 }];
+    const relayer = createRelayer(queue);
+    const got: unknown[] = [];
     relayer.on('a', (d) => got.push(d.v));
     assert.deepEqual(got, [1, 2, 3]);
   });
 
   test('pending events with different names only reach matching listeners', () => {
-    const relayer = [{ event: 'a', v: 1 }, { event: 'b', v: 2 }, { event: 'a', v: 3 }];
-    new RelayerManager({ relayer });
-    const a = [], b = [];
+    const queue: QueueItem[] = [{ event: 'a', v: 1 }, { event: 'b', v: 2 }, { event: 'a', v: 3 }];
+    const relayer = createRelayer(queue);
+    const a: unknown[] = [], b: unknown[] = [];
     relayer.on('a', (d) => a.push(d.v));
     relayer.on('b', (d) => b.push(d.v));
     assert.deepEqual(a, [1, 3]);
@@ -129,35 +128,35 @@ describe('pending events', () => {
 
   test('pending events are still stored in the relayer', () => {
     const e = { event: 'a' };
-    const relayer = [e];
-    new RelayerManager({ relayer });
+    const queue: QueueItem[] = [e];
+    const relayer = createRelayer(queue);
     assert.equal(relayer.length, 1);
     assert.equal(relayer[0], e);
   });
 
   test('pending and later events are both replayed, in order', () => {
-    const relayer = [{ event: 'a', v: 1 }];
-    new RelayerManager({ relayer });
+    const queue: QueueItem[] = [{ event: 'a', v: 1 }];
+    const relayer = createRelayer(queue);
     relayer.push({ event: 'a', v: 2 });
-    const got = [];
+    const got: unknown[] = [];
     relayer.on('a', (d) => got.push(d.v));
     assert.deepEqual(got, [1, 2]);
   });
 
   test('a listener registered by a queued function does not see earlier pending events', () => {
-    const got = [];
-    const relayer = [
+    const got: unknown[] = [];
+    const queue: QueueItem[] = [
       { event: 'a', v: 1 },
       (dl) => dl.on('a', (d) => got.push(d.v), { scope: 'future' }),
       { event: 'a', v: 2 },
     ];
-    new RelayerManager({ relayer });
+    const relayer = createRelayer(queue);
     assert.deepEqual(got, [2]);
   });
 
   test('pending data updates the state before listeners are called', () => {
-    const relayer = [{ page: { pageName: 'home' } }, { event: 'a' }];
-    new RelayerManager({ relayer });
+    const queue: QueueItem[] = [{ page: { pageName: 'home' } }, { event: 'a' }];
+    const relayer = createRelayer(queue);
     let name;
     relayer.on('a', (d) => { name = relayer.getState('page.pageName'); });
     assert.equal(name, 'home');
@@ -168,7 +167,7 @@ describe('wildcard and listeners added inside handlers', () => {
   test('"*" receives every event, with history', () => {
     const relayer = setup();
     relayer.push({ event: 'a' });
-    const got = [];
+    const got: unknown[] = [];
     relayer.on('*', (d) => got.push(d.event));
     relayer.push({ event: 'b' });
     assert.deepEqual(got, ['a', 'b']);
@@ -242,7 +241,8 @@ describe('off() and unsubscribe', () => {
 describe('error handling', () => {
   test('on throws TypeError if callback is not a function', () => {
     const relayer = setup();
-    assert.throws(() => relayer.on('a', 'nope'), TypeError);
+    assert.throws(() => relayer.on('a', 'nope' as never), TypeError);
+    // @ts-expect-error missing callback
     assert.throws(() => relayer.on('a'), TypeError);
   });
 
@@ -277,13 +277,13 @@ describe('error handling', () => {
 
 describe('RelayerListener directly', () => {
   test('emit with no listeners does nothing', () => {
-    const l = new RelayerListener([]);
+    const l = new RelayerListener(createRelayer());
     assert.doesNotThrow(() => l.emit('a', {}));
   });
 
   test('safeCall swallows errors and logs them', (t) => {
     const err = t.mock.method(console, 'error', () => {});
-    const l = new RelayerListener([]);
+    const l = new RelayerListener(createRelayer());
     assert.doesNotThrow(() => l.safeCall(() => { throw new Error('x'); }));
     assert.equal(err.mock.callCount(), 1);
   });

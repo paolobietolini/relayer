@@ -5,11 +5,31 @@
   "description": "",
   "author": "Paolo Bietolini",
   "type": "module",
-  "main": "src/index.js",
+  "main": "./dist/relayer.esm.js",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build:types": "tsc -p tsconfig.build.json && node scripts/fix-dts.mjs",
+    "build:esm": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --sourcemap --outfile=dist/relayer.esm.js",
+    "build:iife": "esbuild src/track.ts --bundle --minify --format=iife --target=es2022 --sourcemap --outfile=dist/relayer.min.js",
+    "build": "npm run clean && npm run typecheck && npm test && npm run build:types && npm run build:esm && npm run build:iife"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12"
-  }
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "module": "./dist/relayer.esm.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/relayer.esm.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false
 }

@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { getPath } from '../src/utils.js';
+import { getPath } from '../src/utils.ts';
 
 describe('getPath', () => {
   const obj = { a: { b: [10, { c: 3 }] }, n: null, z: 0 };

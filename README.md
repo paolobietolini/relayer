@@ -183,7 +183,7 @@ Starting on an array that was already started does nothing, even if the library 
 - **History grows without limit.** Every event is kept (as a copy) so that late listeners can replay it. A page that pushes thousands of events keeps thousands of copies in memory.
 - **Nothing is persisted.** No cookies, no `localStorage`. A page reload starts from an empty layer.
 - **Everything is synchronous.** When `push` returns, the state and the handlers are up to date.
-- **`getState`, `on`, `off` and `push` are not enumerable**, so `console.log(relayer)` shows only the items.
+- **`getState`, `on`, `off` and `push` are not enumerable, so `Object.keys`, `for...in` and `JSON.stringify` see only the items. Browser DevTools still lists them.
 - **`document.currentScript`** is how the script tag build reads `data-layer`. It works for normal and `async` script tags, not for a script loaded as an ES module.
 
 ## Builds

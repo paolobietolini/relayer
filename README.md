@@ -208,3 +208,6 @@ npm run build        # clean, typecheck, test, declarations, both bundles
 `dist/` is not committed. `scripts/fix-dts.mjs` is part of the build: it rewrites the `.ts` imports in the generated declarations to `.js`.
 
 See [DESIGN.md](DESIGN.md) for how it is put together and why.
+
+
+[LICENSE](LICENSE)

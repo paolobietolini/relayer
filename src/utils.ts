@@ -17,7 +17,7 @@ export function getPath(obj: unknown, path: string | string[], defaultValue?: un
 export function defineVersion(version: string, queue: Relayer, key: symbol): boolean {
   const existing = (queue as any)[key];
   if (existing) {
-    if (existing.version === version)
+    if (existing.version !== version)
       console.warn(`[relayer] version v${version} not active. Version v${existing.version} already present.`);
     return false;
   }

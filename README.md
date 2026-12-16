@@ -176,7 +176,7 @@ When the script starts it takes the items already in the array and processes the
 
 ### Starting twice
 
-Starting on an array that was already started does nothing, even if the library was loaded twice from separate files or versions. The array is marked with a hidden `Symbol.for('relayer.started')` property.
+Starting on an array that was already started does nothing, even if the library was loaded twice from separate files or versions. The array is marked with a hidden `Symbol.for('relayer')` property.
 
 ### Things to know
 

@@ -12,8 +12,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
     "build:types": "tsc -p tsconfig.build.json && node scripts/fix-dts.mjs",
-    "build:esm": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --sourcemap --outfile=dist/relayer.esm.js",
-    "build:iife": "esbuild src/track.ts --bundle --minify --format=iife --target=es2022 --sourcemap --outfile=dist/relayer.min.js",
+    "build:esm": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --sourcemap --define:__VERSION__=\\\"$npm_package_version\\\" --outfile=dist/relayer.esm.js",
+    "build:iife": "esbuild src/track.ts --bundle --minify --format=iife --target=es2022 --sourcemap --define:__VERSION__=\\\"$npm_package_version\\\" --outfile=dist/relayer.min.js",
     "build": "npm run clean && npm run typecheck && npm test && npm run build:types && npm run build:esm && npm run build:iife"
   },
   "devDependencies": {

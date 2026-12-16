@@ -230,7 +230,7 @@ describe('starting twice from separate copies', () => {
   test('a second copy of the library does not wrap push again', () => {
     const relayer = setup();
     // Simulates another bundle: its own module state, same global symbol.
-    assert.equal(Object.hasOwn(relayer, Symbol.for('relayer.started')), true);
+    assert.equal(Object.hasOwn(relayer, Symbol.for('relayer')), true);
     const push = relayer.push;
     new RelayerManager({ relayer });
     assert.equal(relayer.push, push);
@@ -242,7 +242,7 @@ describe('starting twice from separate copies', () => {
 
   test('the marker is not enumerable', () => {
     const relayer = setup();
-    const marker = Object.getOwnPropertyDescriptor(relayer, Symbol.for('relayer.started'));
+    const marker = Object.getOwnPropertyDescriptor(relayer, Symbol.for('relayer'));
     assert.equal(marker?.enumerable, false);
     assert.equal(marker?.writable, false);
   });

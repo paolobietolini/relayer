@@ -1,13 +1,17 @@
 import { merge } from "./merge.ts";
-import { getPath } from './utils.ts';
+import { defineVersion, getPath } from './utils.ts';
 import { createItem } from './item.ts';
 import { RelayerListener } from "./listener.ts";
 import type { ProcessedItem } from './item.ts';
 import type { Handler, Item, ListenerOptions, QueueItem, Relayer, State } from './types.ts';
 
+declare const __VERSION__: string;
+// Replaced by esbuild at build time; the fallback covers running the sources directly.
+const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : 'dev';
+
+const KEY = Symbol.for('relayer');
+
 const NOT_STORED = new Set(['fn']);
-// Registered globally, so separate copies of the library on one page share it.
-const STARTED = Symbol.for('relayer.started');
 
 export class RelayerManager {
   #state: State = {};
@@ -15,10 +19,8 @@ export class RelayerManager {
   #listener!: RelayerListener;
   #waiting: unknown[] = [];
   #busy = false;
-
   constructor({ relayer }: { relayer: QueueItem[] }) {
-    if (Object.hasOwn(relayer, STARTED)) return;
-    Object.defineProperty(relayer, STARTED, { value: true });
+    if (!defineVersion(VERSION, relayer as Relayer, KEY)) return;
     this.#queue = relayer as Relayer;
     this.#listener = new RelayerListener(this.#queue);
     const pending = relayer.splice(0);

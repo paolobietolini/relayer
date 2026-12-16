@@ -87,10 +87,15 @@ export class RelayerManager {
       writable: true,
       configurable: true,
     });
-    queue.getState = (path) => this.#getState(path);
-    queue.on = (name: string, cb: Handler, opts?: ListenerOptions) =>
-      this.#listener.addEventListener(name, cb, opts);
-    queue.off = (name: string, cb: Handler) => this.#listener.removeEventListener(name, cb);
+    const method = (value: unknown) => ({
+      value, enumerable: false, writable: true, configurable: true,
+    });
+    Object.defineProperties(queue, {
+      getState: method((path?: string | string[]) => this.#getState(path)),
+      on: method((name: string, cb: Handler, opts?: ListenerOptions) =>
+        this.#listener.addEventListener(name, cb, opts)),
+      off: method((name: string, cb: Handler) => this.#listener.removeEventListener(name, cb)),
+    });
   }
 }
 

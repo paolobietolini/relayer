@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { RelayerManager, createRelayer } from '../src/relayer.ts';
 import type { QueueItem } from '../src/types.ts';
 
@@ -274,5 +275,27 @@ describe('getState with paths', () => {
     assert.equal(relayer.getState('constructor'), undefined);
     assert.equal(relayer.getState('b.constructor'), undefined);
     assert.equal(relayer.getState('a.b.c'), undefined);
+  });
+});
+
+
+describe('public surface', () => {
+  test('getState, on and off are not enumerable, only the items show', () => {
+    const relayer = setup();
+    relayer.push({ a: 1 });
+    assert.deepEqual(Object.keys(relayer), ['0']);
+    for (const k of ['getState', 'on', 'off', 'push'])
+      assert.equal(typeof (relayer as unknown as Record<string, unknown>)[k], 'function');
+  });
+});
+
+describe('items from other realms', () => {
+  test('an object created in an iframe-like context is processed', () => {
+    const relayer = setup();
+    const got: unknown[] = [];
+    relayer.on('a', (d) => got.push(d));
+    relayer.push(runInNewContext('({ page: { name: "home" } })'), runInNewContext('({ event: "a", v: 1 })'));
+    assert.deepEqual(relayer.getState(), { page: { name: 'home' }, v: 1 });
+    assert.deepEqual(got, [{ event: 'a', v: 1 }]);
   });
 });

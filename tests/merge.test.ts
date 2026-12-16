@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { isPlainObject, merge } from '../src/merge.ts'
 
 describe('merge', () => {
@@ -48,6 +49,24 @@ describe('merge', () => {
 
   test('knows what a plain object is', () => {
     assert.equal(isPlainObject({}), true);
+    assert.equal(isPlainObject(Object.create(null)), true);
     for (const v of [null, [], 'a', 1, () => { }, new Date()]) assert.equal(isPlainObject(v), false);
   });
 })
+
+describe('objects from other realms', () => {
+  test('isPlainObject accepts plain objects, rejects other types', () => {
+    assert.equal(isPlainObject(runInNewContext('({ a: 1 })')), true);
+    for (const v of [runInNewContext('[]'), runInNewContext('new Date()'), runInNewContext('new Map()')])
+      assert.equal(isPlainObject(v), false);
+    class Foo { }
+    assert.equal(isPlainObject(new Foo()), false);
+    assert.equal(isPlainObject(Object.create({})), false);
+  });
+
+  test('merge copies a foreign object, nested ones included', () => {
+    const t = {};
+    merge(t, runInNewContext('({ page: { name: "home" }, tags: ["x"] })'));
+    assert.deepEqual(t, { page: { name: 'home' }, tags: ['x'] });
+  });
+});

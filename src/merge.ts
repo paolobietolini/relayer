@@ -1,9 +1,11 @@
 export type PlainObject = Record<string, unknown>;
 
+// Also accepts objects from other realms (iframes, vm contexts): their prototype is
+// another realm's Object.prototype, the only kind of prototype that has no prototype.
 export function isPlainObject(obj: unknown): obj is PlainObject {
-  return obj !== null &&
-    typeof obj === 'object' &&
-    Object.getPrototypeOf(obj) === Object.prototype;
+  if (obj === null || typeof obj !== 'object') return false;
+  const proto = Object.getPrototypeOf(obj);
+  return proto === null || proto === Object.prototype || Object.getPrototypeOf(proto) === null;
 }
 const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const SKIPPED_TYPES = new Set(['function', 'undefined', 'symbol']);
